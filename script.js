@@ -25,9 +25,9 @@ document.addEventListener('DOMContentLoaded', () => {
   let images = [];
 
   // Default channel setup
-  const DEFAULT_CHANNEL_URL = "https://www.are.na/bence-ivanyi-zq-mjjo1hzo/it-s-like-the-rick-and-virgil-of-graphics";
+  const DEFAULT_CHANNEL_URL = "https://www.are.na/iris-ivanyi/it-s-like-the-rick-and-virgil-of-graphics";
   const DEFAULT_SLUG = "it-s-like-the-rick-and-virgil-of-graphics";
-  const DEFAULT_DISPLAY_URL = "are.na/bence-ivanyi-zq-mjjo1hzo/it-s-like-the-rick-and-virgil-of-graphics";
+  const DEFAULT_DISPLAY_URL = "are.na/iris-ivanyi/it-s-like-the-rick-and-virgil-of-graphics";
 
   function extractChannelSlug(url) {
     try {
