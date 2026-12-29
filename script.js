@@ -45,11 +45,10 @@ document.addEventListener('DOMContentLoaded', () => {
   let skippedChannelSlugs = new Set();
   let isChannelLoading = false;
   let confirmationTimer = null;
-
-  function setChannelLoading(loading) {
-    isChannelLoading = loading;
-    changeChannelBtn.disabled = loading;
-  }
+  const channelCache = new Map();
+  const channelRequests = new Map();
+  let profileChannelsPromise = null;
+  let prefetchPromise = null;
 
   function setChangeChannelButtonContent(iconSrc, label, iconAlt) {
     changeChannelIcon.src = iconSrc;
@@ -131,7 +130,35 @@ document.addEventListener('DOMContentLoaded', () => {
     return [...new Set(slugs)];
   }
 
-  async function fetchAllImages(slug) {
+  function ensureProfileChannelSlugs() {
+    if (profileChannelSlugs.length) {
+      return Promise.resolve(profileChannelSlugs);
+    }
+    if (!profileChannelsPromise) {
+      profileChannelsPromise = fetchProfileChannelSlugs()
+        .then(slugs => {
+          profileChannelSlugs = slugs;
+          if (!remainingChannelSlugs.length) {
+            refillChannelQueue();
+          }
+          return profileChannelSlugs;
+        })
+        .catch(error => {
+          profileChannelsPromise = null;
+          throw error;
+        });
+    }
+    return profileChannelsPromise;
+  }
+
+  function preloadImages(urls, limit = urls.length) {
+    urls.slice(0, limit).forEach(url => {
+      const img = new Image();
+      img.src = url;
+    });
+  }
+
+  async function fetchChannelImages(slug) {
     let page = 1;
     const perPage = 100;
     let hasMorePages = true;
@@ -145,13 +172,17 @@ document.addEventListener('DOMContentLoaded', () => {
         );
         if (!response.ok) {
           console.error("API Error:", response.status);
-          return response.status >= 500 ? 'error' : 'unreadable';
+          return {
+            status: response.status >= 500 ? 'error' : 'unreadable',
+            images: [],
+            originalImageUrls: []
+          };
         }
         const data = await response.json();
-        
+
         if (data.message) {
           console.error("API Error:", data.message);
-          return 'unreadable';
+          return { status: 'unreadable', images: [], originalImageUrls: [] };
         }
 
         const contents = Array.isArray(data.contents) ? data.contents : [];
@@ -164,23 +195,97 @@ document.addEventListener('DOMContentLoaded', () => {
         page++;
       } catch (error) {
         console.error("Fetch Error:", error);
-        return 'error';
+        return { status: 'error', images: [], originalImageUrls: [] };
       }
     }
 
     if (nextImages.length > 0) {
-      images = nextImages;
-      originalImageUrls = nextOriginalImageUrls;
-      // Preload images and ensure original URLs are synced
-      images.forEach(url => {
-        const img = new Image();
-        img.src = url;
-      });
-      shuffleArrays(images, originalImageUrls); // Shuffle both arrays in sync
-      return 'loaded';
+      shuffleArrays(nextImages, nextOriginalImageUrls);
+      return {
+        status: 'loaded',
+        images: nextImages,
+        originalImageUrls: nextOriginalImageUrls
+      };
     }
     console.error("No images found");
-    return 'empty';
+    return { status: 'empty', images: [], originalImageUrls: [] };
+  }
+
+  function getChannelImages(slug) {
+    if (channelCache.has(slug)) {
+      return Promise.resolve(channelCache.get(slug));
+    }
+    if (channelRequests.has(slug)) {
+      return channelRequests.get(slug);
+    }
+
+    const request = fetchChannelImages(slug).then(result => {
+      channelRequests.delete(slug);
+      if (result.status !== 'error') {
+        channelCache.set(slug, result);
+      }
+      if (result.status === 'loaded') {
+        preloadImages(result.images, 4);
+      }
+      return result;
+    });
+    channelRequests.set(slug, request);
+    return request;
+  }
+
+  function applyChannelImages(slug, channelData) {
+    images = channelData.images.slice();
+    originalImageUrls = channelData.originalImageUrls.slice();
+    currentChannelSlug = slug;
+    preloadImages(images);
+    initializeCursorImage();
+  }
+
+  function waitForCurrentImage() {
+    if (!mainImage) return Promise.resolve();
+    if (mainImage.complete && mainImage.naturalWidth > 0) {
+      return Promise.resolve();
+    }
+    return new Promise(resolve => {
+      const done = () => {
+        mainImage.removeEventListener('load', done);
+        mainImage.removeEventListener('error', done);
+        resolve();
+      };
+      mainImage.addEventListener('load', done);
+      mainImage.addEventListener('error', done);
+    });
+  }
+
+  function peekNextChannelSlug() {
+    if (!remainingChannelSlugs.length) {
+      refillChannelQueue();
+    }
+    return remainingChannelSlugs.find(
+      slug => slug && slug !== currentChannelSlug && !excludedChannelSlugs.has(slug)
+    ) || null;
+  }
+
+  function prefetchNextChannel() {
+    prefetchPromise = (async () => {
+      try {
+        await ensureProfileChannelSlugs();
+        const slug = peekNextChannelSlug();
+        if (!slug) return;
+        const result = await getChannelImages(slug);
+        if (result.status === 'empty' || result.status === 'unreadable') {
+          skippedChannelSlugs.add(slug);
+          remainingChannelSlugs = remainingChannelSlugs.filter(item => item !== slug);
+          const fallback = peekNextChannelSlug();
+          if (fallback) {
+            await getChannelImages(fallback);
+          }
+        }
+      } catch (error) {
+        console.error("Prefetch error:", error);
+      }
+    })();
+    return prefetchPromise;
   }
 
   function shuffleArrays(array1, array2) {
@@ -425,10 +530,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function loadNextProfileChannel() {
-    if (!profileChannelSlugs.length) {
-      profileChannelSlugs = await fetchProfileChannelSlugs();
-      refillChannelQueue();
-    }
+    await ensureProfileChannelSlugs();
 
     const maxAttempts = Math.max(profileChannelSlugs.length, 1);
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -444,14 +546,14 @@ document.addEventListener('DOMContentLoaded', () => {
         continue;
       }
 
-      const result = await fetchAllImages(slug);
-      if (result === 'loaded') {
-        currentChannelSlug = slug;
-        initializeCursorImage();
+      const result = await getChannelImages(slug);
+      if (result.status === 'loaded') {
+        applyChannelImages(slug, result);
+        await waitForCurrentImage();
         return true;
       }
 
-      if (result === 'empty' || result === 'unreadable') {
+      if (result.status === 'empty' || result.status === 'unreadable') {
         skippedChannelSlugs.add(slug);
         remainingChannelSlugs = remainingChannelSlugs.filter(item => item !== slug);
       }
@@ -464,8 +566,8 @@ document.addEventListener('DOMContentLoaded', () => {
   changeChannelBtn.addEventListener('click', async () => {
     if (isChannelLoading) return;
 
+    isChannelLoading = true;
     clearChannelConfirmation();
-    setChannelLoading(true);
     resetChannelViewState();
 
     let loaded = false;
@@ -474,31 +576,33 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (error) {
       console.error("Channel list error:", error);
     } finally {
-      setChannelLoading(false);
+      isChannelLoading = false;
     }
 
     if (loaded) {
       showChannelConfirmation();
+      prefetchNextChannel();
     }
   });
 
   // Initial load with default channel
   (async () => {
-    setChannelLoading(true);
+    isChannelLoading = true;
     try {
-      const result = await fetchAllImages(DEFAULT_SLUG);
-      if (result === 'loaded') {
-        initializeCursorImage();
-      }
-
-      try {
-        profileChannelSlugs = await fetchProfileChannelSlugs();
-        refillChannelQueue();
-      } catch (error) {
-        console.error("Channel list error:", error);
+      const result = await getChannelImages(DEFAULT_SLUG);
+      if (result.status === 'loaded') {
+        applyChannelImages(DEFAULT_SLUG, result);
+        await waitForCurrentImage();
       }
     } finally {
-      setChannelLoading(false);
+      isChannelLoading = false;
+    }
+
+    try {
+      await ensureProfileChannelSlugs();
+      prefetchNextChannel();
+    } catch (error) {
+      console.error("Channel list error:", error);
     }
   })();
 });

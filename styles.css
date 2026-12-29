@@ -125,7 +125,7 @@ h2 {
   height: 1em;
 }
 
-#change-channel-btn:hover:not(:disabled) {
+#change-channel-btn:hover {
   color: #111111;
   background: linear-gradient(180deg, 
     #BC3FDF 0%, #4239FF 8%, #0AF2EA 16%, #2EFF37 24%, #FF8114 32%, #FF273B 40%,
@@ -137,18 +137,13 @@ h2 {
 }
 
 #change-channel-btn.is-confirmed,
-#change-channel-btn.is-confirmed:hover:not(:disabled) {
+#change-channel-btn.is-confirmed:hover {
   background: transparent;
   color: #E5E5E5;
   border: 3px solid #caff57;
   animation: none;
   opacity: 1;
   transition: none;
-}
-
-#change-channel-btn:disabled {
-  opacity: 0.55;
-  cursor: default;
 }
 
 #key-hint {
