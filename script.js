@@ -27,6 +27,14 @@ document.addEventListener('DOMContentLoaded', () => {
   // Default channel setup
   const DEFAULT_SLUG = "it-s-like-the-rick-and-virgil-of-graphics";
   const PROFILE_SLUG = "iris-ivanyi";
+  // Channel slugs that never enter the Change channel rotation.
+  const EXCLUDED_CHANNEL_SLUGS = [
+    "digital-architecture-jonns6gjeey",
+    "hyperchannelstructure",
+    "ppl-i-d-hire",
+    "live-gently-with-intensity"
+  ];
+  const excludedChannelSlugs = new Set(EXCLUDED_CHANNEL_SLUGS);
   const changeChannelBtn = document.getElementById('change-channel-btn');
   let currentChannelSlug = DEFAULT_SLUG;
   let profileChannelSlugs = [];
@@ -48,7 +56,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function refillChannelQueue() {
     remainingChannelSlugs = profileChannelSlugs.filter(
-      slug => slug !== currentChannelSlug && !skippedChannelSlugs.has(slug)
+      slug => slug !== currentChannelSlug &&
+        !skippedChannelSlugs.has(slug) &&
+        !excludedChannelSlugs.has(slug)
     );
     shuffleInPlace(remainingChannelSlugs);
   }
@@ -70,7 +80,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await response.json();
       const channels = Array.isArray(data.data) ? data.data : [];
       channels.forEach(channel => {
-        if (channel?.type === 'Channel' && channel.slug && channel.visibility !== 'private') {
+        if (
+          channel?.type === 'Channel' &&
+          channel.slug &&
+          channel.visibility !== 'private' &&
+          !excludedChannelSlugs.has(channel.slug)
+        ) {
           slugs.push(channel.slug);
         }
       });
@@ -391,7 +406,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       const slug = remainingChannelSlugs.shift();
-      if (!slug || slug === currentChannelSlug) {
+      if (!slug || slug === currentChannelSlug || excludedChannelSlugs.has(slug)) {
         continue;
       }
 
