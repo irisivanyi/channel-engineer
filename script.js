@@ -25,74 +25,113 @@ document.addEventListener('DOMContentLoaded', () => {
   let images = [];
 
   // Default channel setup
-  const DEFAULT_CHANNEL_URL = "https://www.are.na/iris-ivanyi/it-s-like-the-rick-and-virgil-of-graphics";
   const DEFAULT_SLUG = "it-s-like-the-rick-and-virgil-of-graphics";
-  const DEFAULT_DISPLAY_URL = "are.na/iris-ivanyi/it-s-like-the-rick-and-virgil-of-graphics";
+  const PROFILE_SLUG = "iris-ivanyi";
+  const changeChannelBtn = document.getElementById('change-channel-btn');
+  let currentChannelSlug = DEFAULT_SLUG;
+  let profileChannelSlugs = [];
+  let remainingChannelSlugs = [];
+  let skippedChannelSlugs = new Set();
+  let isChannelLoading = false;
 
-  function extractChannelSlug(url) {
-    try {
-      const parsed = new URL(url.startsWith('http') ? url : `https://${url}`);
-      const pathParts = parsed.pathname.split('/').filter(p => p);
-      return pathParts.length >= 2 ? pathParts[pathParts.length - 1] : null;
-    } catch {
-      return null;
+  function setChannelLoading(loading) {
+    isChannelLoading = loading;
+    changeChannelBtn.disabled = loading;
+  }
+
+  function shuffleInPlace(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
     }
   }
 
-  function formatDisplayUrl(url) {
-    try {
-      const parsed = new URL(url.startsWith('http') ? url : `https://${url}`);
-      const hostname = parsed.hostname.replace('www.', '');
-      return `${hostname}${parsed.pathname}`;
-    } catch {
-      return url;
+  function refillChannelQueue() {
+    remainingChannelSlugs = profileChannelSlugs.filter(
+      slug => slug !== currentChannelSlug && !skippedChannelSlugs.has(slug)
+    );
+    shuffleInPlace(remainingChannelSlugs);
+  }
+
+  async function fetchProfileChannelSlugs() {
+    const slugs = [];
+    let page = 1;
+    const perPage = 100;
+    let hasMorePages = true;
+
+    while (hasMorePages) {
+      const response = await fetch(
+        `https://api.are.na/v3/users/${PROFILE_SLUG}/contents?type=Channel&page=${page}&per=${perPage}`
+      );
+      if (!response.ok) {
+        throw new Error(`Profile channels request failed: ${response.status}`);
+      }
+
+      const data = await response.json();
+      const channels = Array.isArray(data.data) ? data.data : [];
+      channels.forEach(channel => {
+        if (channel?.type === 'Channel' && channel.slug && channel.visibility !== 'private') {
+          slugs.push(channel.slug);
+        }
+      });
+
+      hasMorePages = Boolean(data.meta?.has_more_pages);
+      page++;
     }
+
+    return [...new Set(slugs)];
   }
 
   async function fetchAllImages(slug) {
     let page = 1;
     const perPage = 100;
     let hasMorePages = true;
-    
-    images = [];
-    originalImageUrls = [];
+    const nextImages = [];
+    const nextOriginalImageUrls = [];
 
     while (hasMorePages) {
       try {
         const response = await fetch(
           `https://api.are.na/v2/channels/${slug}/contents?page=${page}&per=${perPage}`
         );
+        if (!response.ok) {
+          console.error("API Error:", response.status);
+          return response.status >= 500 ? 'error' : 'unreadable';
+        }
         const data = await response.json();
         
         if (data.message) {
           console.error("API Error:", data.message);
-          return false;
+          return 'unreadable';
         }
 
-        const imageBlocks = data.contents.filter(
+        const contents = Array.isArray(data.contents) ? data.contents : [];
+        const imageBlocks = contents.filter(
           block => block.image?.original?.url
         );
-        images.push(...imageBlocks.map(block => block.image.original.url));
-        originalImageUrls.push(...imageBlocks.map(block => block.image.original.url));
-        hasMorePages = data.contents.length === perPage;
+        nextImages.push(...imageBlocks.map(block => block.image.original.url));
+        nextOriginalImageUrls.push(...imageBlocks.map(block => block.image.original.url));
+        hasMorePages = contents.length === perPage;
         page++;
       } catch (error) {
         console.error("Fetch Error:", error);
-        return false;
+        return 'error';
       }
     }
 
-    if (images.length > 0) {
+    if (nextImages.length > 0) {
+      images = nextImages;
+      originalImageUrls = nextOriginalImageUrls;
       // Preload images and ensure original URLs are synced
       images.forEach(url => {
         const img = new Image();
         img.src = url;
       });
       shuffleArrays(images, originalImageUrls); // Shuffle both arrays in sync
-      return true;
+      return 'loaded';
     }
     console.error("No images found");
-    return false;
+    return 'empty';
   }
 
   function shuffleArrays(array1, array2) {
@@ -141,11 +180,11 @@ document.addEventListener('DOMContentLoaded', () => {
       document.addEventListener('keydown', handleKeydown);
       document.addEventListener('keyup', handleKeyup);
       isInitialized = true;
-    }
 
-    lastPosition = { x: initialX, y: initialY };
-    lastImageChangePosition = { x: initialX, y: initialY };
-    cumulativeDistance = 0; // Initialize cumulative distance
+      lastPosition = { x: initialX, y: initialY };
+      lastImageChangePosition = { x: initialX, y: initialY };
+      cumulativeDistance = 0; // Initialize cumulative distance
+    }
   }
 
   function cycleBackward() {
@@ -324,19 +363,7 @@ document.addEventListener('DOMContentLoaded', () => {
     lastUpdateTime = 0;
   }
 
-  // Channel change handler
-  document.getElementById('change-channel-btn').addEventListener('click', async () => {
-    const input = document.getElementById('channel-url');
-    const url = input.value.trim();
-    const slug = extractChannelSlug(url);
-    
-    if (!slug) {
-      alert('Paste an Are.na channel link to switch channels.');
-      return;
-    }
-
-    input.value = formatDisplayUrl(url);
-
+  function resetChannelViewState() {
     currentImageIndex = 0;
     trailCount = 0;
     cumulativeDistance = 0; // Reset cumulative distance
@@ -346,40 +373,77 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.trail-element').forEach(el => {
       trailContainer.removeChild(el);
     });
-    
-    const success = await fetchAllImages(slug);
-    if (success) {
-      initializeCursorImage();
-    } else {
-      alert('Failed to load images for this channel.');
+  }
+
+  async function loadNextProfileChannel() {
+    if (!profileChannelSlugs.length) {
+      profileChannelSlugs = await fetchProfileChannelSlugs();
+      refillChannelQueue();
+    }
+
+    const maxAttempts = Math.max(profileChannelSlugs.length, 1);
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      if (!remainingChannelSlugs.length) {
+        refillChannelQueue();
+      }
+      if (!remainingChannelSlugs.length) {
+        return false;
+      }
+
+      const slug = remainingChannelSlugs.shift();
+      if (!slug || slug === currentChannelSlug) {
+        continue;
+      }
+
+      const result = await fetchAllImages(slug);
+      if (result === 'loaded') {
+        currentChannelSlug = slug;
+        initializeCursorImage();
+        return true;
+      }
+
+      if (result === 'empty' || result === 'unreadable') {
+        skippedChannelSlugs.add(slug);
+        remainingChannelSlugs = remainingChannelSlugs.filter(item => item !== slug);
+      }
+    }
+
+    return false;
+  }
+
+  // Channel change handler
+  changeChannelBtn.addEventListener('click', async () => {
+    if (isChannelLoading) return;
+
+    setChannelLoading(true);
+    resetChannelViewState();
+
+    try {
+      await loadNextProfileChannel();
+    } catch (error) {
+      console.error("Channel list error:", error);
+    } finally {
+      setChannelLoading(false);
     }
   });
 
   // Initial load with default channel
   (async () => {
-    document.getElementById('channel-url').value = DEFAULT_DISPLAY_URL;
-    
-    const success = await fetchAllImages(DEFAULT_SLUG);
-    if (success) {
-      initializeCursorImage();
+    setChannelLoading(true);
+    try {
+      const result = await fetchAllImages(DEFAULT_SLUG);
+      if (result === 'loaded') {
+        initializeCursorImage();
+      }
+
+      try {
+        profileChannelSlugs = await fetchProfileChannelSlugs();
+        refillChannelQueue();
+      } catch (error) {
+        console.error("Channel list error:", error);
+      }
+    } finally {
+      setChannelLoading(false);
     }
   })();
-
-  // Select the input element
-  const channelInput = document.getElementById('channel-url');
-
-  // Function to update placeholder based on window width
-  function updatePlaceholder() {
-    if (window.innerWidth < 768) {
-      channelInput.placeholder = 'Paste link';
-    } else {
-      channelInput.placeholder = 'Paste Are.na channel link';
-    }
-  }
-
-  // Run on page load
-  updatePlaceholder();
-
-  // Run when window is resized
-  window.addEventListener('resize', updatePlaceholder);
 });
