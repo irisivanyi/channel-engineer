@@ -36,15 +36,49 @@ document.addEventListener('DOMContentLoaded', () => {
   ];
   const excludedChannelSlugs = new Set(EXCLUDED_CHANNEL_SLUGS);
   const changeChannelBtn = document.getElementById('change-channel-btn');
+  const changeChannelIcon = changeChannelBtn.querySelector('.btn-icon');
+  const changeChannelContent = changeChannelBtn.querySelector('.btn-content');
+  const CONFIRMATION_MS = 1400;
   let currentChannelSlug = DEFAULT_SLUG;
   let profileChannelSlugs = [];
   let remainingChannelSlugs = [];
   let skippedChannelSlugs = new Set();
   let isChannelLoading = false;
+  let confirmationTimer = null;
 
   function setChannelLoading(loading) {
     isChannelLoading = loading;
     changeChannelBtn.disabled = loading;
+  }
+
+  function setChangeChannelButtonContent(iconSrc, label, iconAlt) {
+    changeChannelIcon.src = iconSrc;
+    changeChannelIcon.alt = iconAlt;
+    const textNode = [...changeChannelContent.childNodes].find(
+      node => node.nodeType === Node.TEXT_NODE && node.textContent.trim()
+    );
+    if (textNode) {
+      textNode.textContent = label;
+    }
+  }
+
+  function clearChannelConfirmation() {
+    if (confirmationTimer) {
+      clearTimeout(confirmationTimer);
+      confirmationTimer = null;
+    }
+    changeChannelBtn.classList.remove('is-confirmed');
+    setChangeChannelButtonContent('channel.svg', 'Change channel', 'Channel icon');
+  }
+
+  function showChannelConfirmation() {
+    clearChannelConfirmation();
+    setChangeChannelButtonContent('circle-check.svg', 'Changed channel', 'Changed channel');
+    changeChannelBtn.classList.add('is-confirmed');
+    confirmationTimer = setTimeout(() => {
+      confirmationTimer = null;
+      clearChannelConfirmation();
+    }, CONFIRMATION_MS);
   }
 
   function shuffleInPlace(array) {
@@ -430,15 +464,21 @@ document.addEventListener('DOMContentLoaded', () => {
   changeChannelBtn.addEventListener('click', async () => {
     if (isChannelLoading) return;
 
+    clearChannelConfirmation();
     setChannelLoading(true);
     resetChannelViewState();
 
+    let loaded = false;
     try {
-      await loadNextProfileChannel();
+      loaded = await loadNextProfileChannel();
     } catch (error) {
       console.error("Channel list error:", error);
     } finally {
       setChannelLoading(false);
+    }
+
+    if (loaded) {
+      showChannelConfirmation();
     }
   });
 

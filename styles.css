@@ -136,6 +136,16 @@ h2 {
   border: 3px solid #caff57;
 }
 
+#change-channel-btn.is-confirmed,
+#change-channel-btn.is-confirmed:hover:not(:disabled) {
+  background: transparent;
+  color: #E5E5E5;
+  border: 3px solid #caff57;
+  animation: none;
+  opacity: 1;
+  transition: none;
+}
+
 #change-channel-btn:disabled {
   opacity: 0.55;
   cursor: default;
@@ -147,7 +157,7 @@ h2 {
   left: 50%;
   transform: translateX(-50%);
   font-family: everett;
-  font-weight: 400;
+  font-weight: 500;
   color: #5C5C5C;
   font-size: 1em;
   z-index: 10;
@@ -200,9 +210,13 @@ h2 {
   #centre {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 22px;
     flex-wrap: wrap;
     justify-content: center;
+  }
+
+  #change-channel-btn {
+    top: 45px;
   }
 
 }
