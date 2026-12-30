@@ -36,11 +36,9 @@ document.addEventListener('DOMContentLoaded', () => {
   ];
   const excludedChannelSlugs = new Set(EXCLUDED_CHANNEL_SLUGS);
   const changeChannelBtn = document.getElementById('change-channel-btn');
-  const defaultChannelFace = changeChannelBtn.querySelector('.btn-face-default');
   const confirmedChannelFace = changeChannelBtn.querySelector('.btn-face-confirmed');
   const CONFIRMATION_MS = 1400;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let widthAnimationTimer = null;
   let currentChannelSlug = DEFAULT_SLUG;
   let profileChannelSlugs = [];
   let remainingChannelSlugs = [];
@@ -51,46 +49,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const channelRequests = new Map();
   let profileChannelsPromise = null;
   let prefetchPromise = null;
-
-  function measureButtonWidth(face) {
-    const styles = getComputedStyle(changeChannelBtn);
-    const padding = parseFloat(styles.paddingLeft) + parseFloat(styles.paddingRight);
-    const border = parseFloat(styles.borderLeftWidth) + parseFloat(styles.borderRightWidth);
-    return Math.ceil(face.getBoundingClientRect().width + padding + border);
-  }
-
-  function easeOutWidth(progress) {
-    return 1 - Math.pow(1 - progress, 3);
-  }
-
-  function animateButtonWidth(targetWidth, duration, clearAfter) {
-    if (widthAnimationTimer) {
-      cancelAnimationFrame(widthAnimationTimer);
-      widthAnimationTimer = null;
-    }
-
-    if (reduceMotion.matches) {
-      changeChannelBtn.style.width = clearAfter ? '' : `${targetWidth}px`;
-      return;
-    }
-
-    const startWidth = changeChannelBtn.getBoundingClientRect().width;
-    const startTime = performance.now();
-
-    const step = now => {
-      const progress = Math.min(1, (now - startTime) / duration);
-      const width = startWidth + (targetWidth - startWidth) * easeOutWidth(progress);
-      changeChannelBtn.style.width = `${width}px`;
-      if (progress < 1) {
-        widthAnimationTimer = requestAnimationFrame(step);
-        return;
-      }
-      widthAnimationTimer = null;
-      changeChannelBtn.style.width = clearAfter ? '' : `${targetWidth}px`;
-    };
-
-    widthAnimationTimer = requestAnimationFrame(step);
-  }
 
   function clearChannelConfirmation() {
     if (confirmationTimer) {
@@ -104,7 +62,6 @@ document.addEventListener('DOMContentLoaded', () => {
     changeChannelBtn.classList.add('is-leaving-confirmed');
     changeChannelBtn.classList.remove('is-confirmed');
     confirmedChannelFace.setAttribute('aria-hidden', 'true');
-    animateButtonWidth(measureButtonWidth(defaultChannelFace), 300, true);
     setTimeout(() => {
       changeChannelBtn.classList.remove('is-leaving-confirmed');
     }, reduceMotion.matches ? 0 : 300);
@@ -118,7 +75,6 @@ document.addEventListener('DOMContentLoaded', () => {
     changeChannelBtn.classList.remove('is-leaving-confirmed');
     changeChannelBtn.classList.add('is-confirmed');
     confirmedChannelFace.removeAttribute('aria-hidden');
-    animateButtonWidth(measureButtonWidth(confirmedChannelFace), 200, false);
     confirmationTimer = setTimeout(() => {
       confirmationTimer = null;
       clearChannelConfirmation();
