@@ -107,7 +107,7 @@ h2 {
   border: none;
   cursor: pointer;
   transition: background 0.2s ease-in-out, opacity 0.2s ease-in-out;
-  border: 3px solid transparent;
+  border: 3px solid #E5E5E5;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -138,8 +138,8 @@ h2 {
 
 #change-channel-btn.is-confirmed,
 #change-channel-btn.is-confirmed:hover {
-  background: transparent;
-  color: #E5E5E5;
+  background: #caff57;
+  color: #000000;
   border: 3px solid #caff57;
   animation: none;
   opacity: 1;

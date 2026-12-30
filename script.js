@@ -72,7 +72,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function showChannelConfirmation() {
     clearChannelConfirmation();
-    setChangeChannelButtonContent('circle-check.svg', 'Changed channel', 'Changed channel');
+    setChangeChannelButtonContent('circle-check.svg', 'Channel changed', 'Channel changed');
     changeChannelBtn.classList.add('is-confirmed');
     confirmationTimer = setTimeout(() => {
       confirmationTimer = null;
