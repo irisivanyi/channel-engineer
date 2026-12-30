@@ -104,13 +104,33 @@ h2 {
   font-weight: 500;
   padding: 0.7em 1em;
   font-size: 1em;
-  border: none;
   cursor: pointer;
-  transition: background 0.2s ease-in-out, opacity 0.2s ease-in-out;
   border: 3px solid #E5E5E5;
   display: flex;
   justify-content: center;
   align-items: center;
+  overflow: hidden;
+  transition:
+    background-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#change-channel-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, 
+    #BC3FDF 0%, #4239FF 8%, #0AF2EA 16%, #2EFF37 24%, #FF8114 32%, #FF273B 40%,
+    #BC3FDF 50%, #4239FF 58%, #0AF2EA 66%, #2EFF37 74%, #FF8114 82%, #FF273B 90%, #BC3FDF 100%
+  );
+  background-size: 100% 200%;
+  animation: slideGradient 1.2s linear infinite;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 #change-channel-btn .btn-content {
@@ -118,6 +138,8 @@ h2 {
   justify-content: center;
   align-items: center;
   gap: 0.2em;
+  position: relative;
+  z-index: 1;
 }
 
 #change-channel-btn .btn-icon {
@@ -125,25 +147,73 @@ h2 {
   height: 1em;
 }
 
+#change-channel-btn .btn-face {
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#change-channel-btn .btn-face-confirmed {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
 #change-channel-btn:hover {
   color: #111111;
-  background: linear-gradient(180deg, 
-    #BC3FDF 0%, #4239FF 8%, #0AF2EA 16%, #2EFF37 24%, #FF8114 32%, #FF273B 40%,
-    #BC3FDF 50%, #4239FF 58%, #0AF2EA 66%, #2EFF37 74%, #FF8114 82%, #FF273B 90%, #BC3FDF 100%
-  );
-  background-size: 100% 200%;
-  animation: slideGradient 1.2s linear infinite;
-  border: 3px solid #caff57;
+  border-color: #caff57;
+}
+
+#change-channel-btn:hover::before {
+  opacity: 1;
 }
 
 #change-channel-btn.is-confirmed,
 #change-channel-btn.is-confirmed:hover {
   background: #caff57;
   color: #000000;
-  border: 3px solid #caff57;
-  animation: none;
+  border-color: #caff57;
   opacity: 1;
-  transition: none;
+  transition-duration: 200ms;
+}
+
+#change-channel-btn.is-confirmed::before,
+#change-channel-btn.is-confirmed:hover::before {
+  opacity: 0;
+  transition-duration: 200ms;
+}
+
+#change-channel-btn.is-confirmed .btn-face-default {
+  opacity: 0;
+}
+
+#change-channel-btn.is-confirmed .btn-face-confirmed {
+  opacity: 1;
+}
+
+#change-channel-btn.is-leaving-confirmed,
+#change-channel-btn.is-leaving-confirmed:hover {
+  transition-duration: 300ms;
+}
+
+#change-channel-btn.is-leaving-confirmed::before,
+#change-channel-btn.is-leaving-confirmed:hover::before,
+#change-channel-btn.is-leaving-confirmed .btn-face {
+  transition-duration: 300ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #change-channel-btn,
+  #change-channel-btn::before,
+  #change-channel-btn .btn-face {
+    transition-duration: 0.01ms;
+  }
+
+  #change-channel-btn::before {
+    animation: none;
+  }
 }
 
 #key-hint {
