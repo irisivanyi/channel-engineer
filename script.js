@@ -64,7 +64,7 @@ document.addEventListener('DOMContentLoaded', () => {
     confirmedChannelFace.setAttribute('aria-hidden', 'true');
     setTimeout(() => {
       changeChannelBtn.classList.remove('is-leaving-confirmed');
-    }, reduceMotion.matches ? 0 : 240);
+    }, reduceMotion.matches ? 0 : 120);
   }
 
   function showChannelConfirmation() {
