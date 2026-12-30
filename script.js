@@ -36,9 +36,14 @@ document.addEventListener('DOMContentLoaded', () => {
   ];
   const excludedChannelSlugs = new Set(EXCLUDED_CHANNEL_SLUGS);
   const changeChannelBtn = document.getElementById('change-channel-btn');
-  const confirmedChannelFace = changeChannelBtn.querySelector('.btn-face-confirmed');
+  const buttonContent = changeChannelBtn.querySelector('.btn-content');
+  const buttonWords = [...changeChannelBtn.querySelectorAll('.btn-word')];
   const CONFIRMATION_MS = 1400;
+  const MORPH_IN_MS = 160;
+  const MORPH_OUT_MS = 240;
+  const MORPH_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let morphToken = 0;
   let currentChannelSlug = DEFAULT_SLUG;
   let profileChannelSlugs = [];
   let remainingChannelSlugs = [];
@@ -50,6 +55,123 @@ document.addEventListener('DOMContentLoaded', () => {
   let profileChannelsPromise = null;
   let prefetchPromise = null;
 
+  function measureButtonMetrics() {
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:inherit;';
+    changeChannelBtn.appendChild(probe);
+
+    probe.textContent = 'C';
+    const upperWidth = probe.getBoundingClientRect().width;
+    probe.textContent = 'c';
+    const lowerWidth = probe.getBoundingClientRect().width;
+    probe.textContent = 'd';
+    const dWidth = probe.getBoundingClientRect().width;
+    probe.textContent = ' ';
+    const gapWidth = probe.getBoundingClientRect().width;
+    probe.remove();
+
+    changeChannelBtn.style.setProperty('--btn-case-upper-width', `${upperWidth}px`);
+    changeChannelBtn.style.setProperty('--btn-case-lower-width', `${lowerWidth}px`);
+    changeChannelBtn.style.setProperty('--btn-d-width', `${dWidth}px`);
+    changeChannelBtn.style.setProperty('--btn-word-gap', `${gapWidth}px`);
+  }
+
+  function clearMorphStyles() {
+    buttonContent.style.transition = 'none';
+    buttonContent.style.transform = '';
+    buttonWords.forEach(word => {
+      word.style.transition = 'none';
+      word.style.transform = '';
+    });
+    const letterD = changeChannelBtn.querySelector('.btn-letter-d');
+    letterD.style.transition = '';
+    letterD.style.width = '';
+    letterD.style.opacity = '';
+    letterD.style.transform = '';
+  }
+
+  function morphButtonLabel(confirmed) {
+    const duration = reduceMotion.matches ? 0 : (confirmed ? MORPH_IN_MS : MORPH_OUT_MS);
+    const token = ++morphToken;
+    const letterD = changeChannelBtn.querySelector('.btn-letter-d');
+    const contentFrom = buttonContent.getBoundingClientRect();
+    const wordsFrom = buttonWords.map(word => word.getBoundingClientRect());
+    const dFromWidth = letterD.getBoundingClientRect().width;
+
+    buttonContent.getAnimations().forEach(animation => animation.cancel());
+    buttonWords.forEach(word => word.getAnimations().forEach(animation => animation.cancel()));
+    clearMorphStyles();
+    changeChannelBtn.classList.add('is-measuring');
+    changeChannelBtn.classList.toggle('is-confirmed', confirmed);
+    changeChannelBtn.setAttribute('aria-label', confirmed ? 'Channel changed' : 'Change channel');
+
+    if (!duration) {
+      changeChannelBtn.classList.remove('is-measuring');
+      return;
+    }
+
+    const contentTo = buttonContent.getBoundingClientRect();
+    const wordsTo = buttonWords.map(word => word.getBoundingClientRect());
+    const contentDx = contentFrom.left - contentTo.left;
+    const contentDy = contentFrom.top - contentTo.top;
+
+    buttonContent.style.transform = `translate(${contentDx}px, ${contentDy}px)`;
+    buttonWords.forEach((word, index) => {
+      const fromRel = wordsFrom[index].left - contentFrom.left;
+      const toRel = wordsTo[index].left - contentTo.left;
+      word.style.transform = `translate(${fromRel - toRel}px, 0)`;
+    });
+
+    if (confirmed) {
+      letterD.style.transition = 'none';
+      letterD.style.opacity = '0';
+      letterD.style.transform = 'translateX(-0.18em)';
+    } else {
+      letterD.style.transition = 'none';
+      letterD.style.width = `${dFromWidth}px`;
+      letterD.style.opacity = '1';
+      letterD.style.transform = 'none';
+    }
+
+    changeChannelBtn.classList.remove('is-measuring');
+    buttonContent.getBoundingClientRect();
+
+    requestAnimationFrame(() => {
+      if (token !== morphToken) return;
+      buttonContent.style.transition = 'none';
+      buttonContent.style.transform = '';
+      buttonContent.animate(
+        [
+          { transform: `translate(${contentDx}px, ${contentDy}px)` },
+          { transform: 'translate(0, 0)' }
+        ],
+        { duration, easing: MORPH_EASE, fill: 'none' }
+      );
+      buttonWords.forEach((word, index) => {
+        const fromRel = wordsFrom[index].left - contentFrom.left;
+        const toRel = wordsTo[index].left - contentTo.left;
+        const dx = fromRel - toRel;
+        const arc = word.classList.contains('btn-word-channel')
+          ? (confirmed ? -11 : 11)
+          : (confirmed ? 11 : -11);
+        word.style.transition = 'none';
+        word.style.transform = '';
+        word.animate(
+          [
+            { transform: `translate(${dx}px, 0)` },
+            { transform: `translate(${dx / 2}px, ${arc}px)` },
+            { transform: 'translate(0, 0)' }
+          ],
+          { duration, easing: MORPH_EASE, fill: 'none' }
+        );
+      });
+      letterD.style.transition = `width ${duration}ms ${MORPH_EASE}, opacity ${duration}ms ${MORPH_EASE}, transform ${duration}ms ${MORPH_EASE}`;
+      letterD.style.width = confirmed ? '' : '0px';
+      letterD.style.opacity = confirmed ? '' : '0';
+      letterD.style.transform = confirmed ? '' : 'translateX(-0.18em)';
+    });
+  }
+
   function clearChannelConfirmation() {
     if (confirmationTimer) {
       clearTimeout(confirmationTimer);
@@ -60,11 +182,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     changeChannelBtn.classList.add('is-leaving-confirmed');
-    changeChannelBtn.classList.remove('is-confirmed');
-    confirmedChannelFace.setAttribute('aria-hidden', 'true');
+    morphButtonLabel(false);
     setTimeout(() => {
       changeChannelBtn.classList.remove('is-leaving-confirmed');
-    }, reduceMotion.matches ? 0 : 300);
+      clearMorphStyles();
+    }, reduceMotion.matches ? 0 : MORPH_OUT_MS);
   }
 
   function showChannelConfirmation() {
@@ -73,8 +195,7 @@ document.addEventListener('DOMContentLoaded', () => {
       confirmationTimer = null;
     }
     changeChannelBtn.classList.remove('is-leaving-confirmed');
-    changeChannelBtn.classList.add('is-confirmed');
-    confirmedChannelFace.removeAttribute('aria-hidden');
+    morphButtonLabel(true);
     confirmationTimer = setTimeout(() => {
       confirmationTimer = null;
       clearChannelConfirmation();
@@ -585,6 +706,12 @@ document.addEventListener('DOMContentLoaded', () => {
       prefetchNextChannel();
     }
   });
+
+  if (document.fonts?.ready) {
+    document.fonts.ready.then(measureButtonMetrics);
+  } else {
+    measureButtonMetrics();
+  }
 
   // Initial load with default channel
   (async () => {

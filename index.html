@@ -17,14 +17,20 @@
         </div>
     </div>
 
-    <button id="change-channel-btn">
-        <span class="btn-content btn-face btn-face-default">
-            <img class="btn-icon" src="channel.svg" alt="Channel icon">
-            <span class="btn-label">Change channel</span>
-        </span>
-        <span class="btn-content btn-face btn-face-confirmed" aria-hidden="true">
-            <img class="btn-icon" src="circle-check.svg" alt="">
-            <span class="btn-label">Channel changed</span>
+    <button id="change-channel-btn" aria-label="Change channel">
+        <span class="btn-content" aria-hidden="true">
+            <span class="btn-icon-morph">
+                <svg class="btn-icon btn-icon-tv" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M14.9152 6L17.904 3.67538L16.6761 2.09668L12.0008 5.733L7.32554 2.09668L6.09766 3.67538L9.08645 6H2V21H22V6H14.9152Z" fill="currentColor"/>
+                </svg>
+                <svg class="btn-icon btn-icon-check" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M8 14.6667C11.6819 14.6667 14.6667 11.6819 14.6667 8C14.6667 4.3181 11.6819 1.33333 8 1.33333C4.3181 1.33333 1.33333 4.3181 1.33333 8C1.33333 11.6819 4.3181 14.6667 8 14.6667ZM7.04959 10.9923L10.9382 6.2395L9.90629 5.39518L6.95061 9.00768L5.66677 7.72384L4.72396 8.66665L7.04959 10.9923Z" fill-rule="evenodd" clip-rule="evenodd" fill="currentColor"/>
+                </svg>
+            </span>
+            <span class="btn-label">
+                <span class="btn-word btn-word-change"><span class="btn-case"><span class="btn-case-upper">C</span><span class="btn-case-lower">c</span></span>hange<span class="btn-letter-d">d</span></span>
+                <span class="btn-word btn-word-channel"><span class="btn-case"><span class="btn-case-upper">C</span><span class="btn-case-lower">c</span></span>hannel</span>
+            </span>
         </span>
     </button>
 

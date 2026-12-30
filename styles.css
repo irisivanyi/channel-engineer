@@ -113,9 +113,9 @@ h2 {
   align-items: center;
   overflow: hidden;
   transition:
-    background-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    background-color 208ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 208ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 208ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 #change-channel-btn::before {
@@ -131,7 +131,7 @@ h2 {
   animation: slideGradient 1.2s linear infinite;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 208ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 #change-channel-btn .btn-content {
@@ -143,23 +143,101 @@ h2 {
   z-index: 1;
 }
 
-#change-channel-btn .btn-icon {
+#change-channel-btn .btn-icon-morph {
+  position: relative;
   width: 1em;
   height: 1em;
+  flex: 0 0 1em;
 }
 
-#change-channel-btn .btn-face {
-  white-space: nowrap;
-  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-#change-channel-btn .btn-face-confirmed {
+#change-channel-btn .btn-icon {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  inset: 0;
+  width: 1em;
+  height: 1em;
+  transition:
+    opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#change-channel-btn .btn-icon-tv {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+  filter: blur(0);
+}
+
+#change-channel-btn .btn-icon-check {
   opacity: 0;
-  pointer-events: none;
+  transform: scale(0.55) rotate(32deg);
+  filter: blur(2.5px);
+}
+
+#change-channel-btn .btn-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--btn-word-gap, 0.28em);
+  white-space: nowrap;
+}
+
+#change-channel-btn .btn-word {
+  display: inline-flex;
+  align-items: baseline;
+  position: relative;
+}
+
+#change-channel-btn .btn-word-change {
+  order: 1;
+}
+
+#change-channel-btn .btn-word-channel {
+  order: 2;
+}
+
+#change-channel-btn .btn-case {
+  position: relative;
+  display: inline-block;
+  height: 1em;
+  transition: width 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#change-channel-btn .btn-word-change .btn-case,
+#change-channel-btn.is-confirmed .btn-word-channel .btn-case {
+  width: var(--btn-case-upper-width, 0.72em);
+}
+
+#change-channel-btn .btn-word-channel .btn-case,
+#change-channel-btn.is-confirmed .btn-word-change .btn-case {
+  width: var(--btn-case-lower-width, 0.58em);
+}
+
+#change-channel-btn .btn-case-upper,
+#change-channel-btn .btn-case-lower {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#change-channel-btn .btn-word-change .btn-case-upper,
+#change-channel-btn .btn-word-channel .btn-case-lower {
+  opacity: 1;
+}
+
+#change-channel-btn .btn-word-change .btn-case-lower,
+#change-channel-btn .btn-word-channel .btn-case-upper {
+  opacity: 0;
+}
+
+#change-channel-btn .btn-letter-d {
+  display: inline-block;
+  width: 0;
+  opacity: 0;
+  overflow: hidden;
+  transform: translateX(-0.18em);
+  transition:
+    opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 #change-channel-btn:hover {
@@ -177,39 +255,97 @@ h2 {
   color: #000000;
   border-color: #caff57;
   opacity: 1;
-  transition-duration: 200ms;
+  transition-duration: 160ms;
 }
 
 #change-channel-btn.is-confirmed::before,
 #change-channel-btn.is-confirmed:hover::before {
   opacity: 0;
-  transition-duration: 200ms;
+  transition-duration: 160ms;
 }
 
-#change-channel-btn.is-confirmed .btn-face-default {
+#change-channel-btn.is-confirmed .btn-icon-tv {
+  opacity: 0;
+  transform: scale(0.55) rotate(-32deg);
+  filter: blur(2.5px);
+}
+
+#change-channel-btn.is-confirmed .btn-icon-check {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+  filter: blur(0);
+}
+
+#change-channel-btn.is-confirmed .btn-word-change {
+  order: 2;
+}
+
+#change-channel-btn.is-confirmed .btn-word-channel {
+  order: 1;
+}
+
+#change-channel-btn.is-confirmed .btn-word-change .btn-case-upper,
+#change-channel-btn.is-confirmed .btn-word-channel .btn-case-lower {
   opacity: 0;
 }
 
-#change-channel-btn.is-confirmed .btn-face-confirmed {
+#change-channel-btn.is-confirmed .btn-word-change .btn-case-lower,
+#change-channel-btn.is-confirmed .btn-word-channel .btn-case-upper {
   opacity: 1;
+}
+
+#change-channel-btn.is-confirmed .btn-letter-d {
+  width: var(--btn-d-width, 0.58em);
+  opacity: 1;
+  transform: none;
 }
 
 #change-channel-btn.is-leaving-confirmed,
 #change-channel-btn.is-leaving-confirmed:hover {
-  transition-duration: 300ms;
+  transition-duration: 240ms;
 }
 
 #change-channel-btn.is-leaving-confirmed::before,
 #change-channel-btn.is-leaving-confirmed:hover::before,
-#change-channel-btn.is-leaving-confirmed .btn-face {
-  transition-duration: 300ms;
+#change-channel-btn.is-leaving-confirmed .btn-icon,
+#change-channel-btn.is-leaving-confirmed .btn-case,
+#change-channel-btn.is-leaving-confirmed .btn-case-upper,
+#change-channel-btn.is-leaving-confirmed .btn-case-lower,
+#change-channel-btn.is-leaving-confirmed .btn-letter-d {
+  transition-duration: 240ms;
+}
+
+#change-channel-btn.is-measuring .btn-letter-d,
+#change-channel-btn.is-measuring .btn-case {
+  transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   #change-channel-btn,
+  #change-channel-btn:hover,
+  #change-channel-btn.is-confirmed,
+  #change-channel-btn.is-confirmed:hover,
+  #change-channel-btn.is-leaving-confirmed,
+  #change-channel-btn.is-leaving-confirmed:hover,
   #change-channel-btn::before,
-  #change-channel-btn .btn-face {
+  #change-channel-btn.is-confirmed::before,
+  #change-channel-btn.is-leaving-confirmed::before,
+  #change-channel-btn .btn-icon,
+  #change-channel-btn .btn-case,
+  #change-channel-btn .btn-case-upper,
+  #change-channel-btn .btn-case-lower,
+  #change-channel-btn .btn-letter-d,
+  #change-channel-btn .btn-word,
+  #change-channel-btn .btn-content {
     transition-duration: 0.01ms;
+  }
+
+  #change-channel-btn .btn-icon-tv,
+  #change-channel-btn .btn-icon-check,
+  #change-channel-btn.is-confirmed .btn-icon-tv,
+  #change-channel-btn.is-confirmed .btn-icon-check {
+    filter: none;
+    transform: none;
   }
 
   #change-channel-btn::before {
