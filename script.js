@@ -273,6 +273,43 @@ document.addEventListener('DOMContentLoaded', () => {
     return profileChannelsPromise;
   }
 
+  const CHANNEL_CACHE_KEY = 'channel-engineer:channel-cache:v1';
+  const boot = window.__channelBoot || null;
+
+  function displayUrlForBlock(block) {
+    return block.image?.display?.url || block.image?.large?.url || block.image?.original?.url || null;
+  }
+
+  function readStoredChannel(slug) {
+    try {
+      const stored = JSON.parse(localStorage.getItem(CHANNEL_CACHE_KEY) || 'null');
+      const entry = stored?.[slug];
+      if (!entry?.images?.length || !entry?.originalImageUrls?.length) return null;
+      return {
+        status: 'loaded',
+        images: entry.images.slice(),
+        originalImageUrls: entry.originalImageUrls.slice()
+      };
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function writeStoredChannel(slug, channelData) {
+    if (channelData?.status !== 'loaded') return;
+    try {
+      const stored = JSON.parse(localStorage.getItem(CHANNEL_CACHE_KEY) || '{}') || {};
+      stored[slug] = {
+        images: channelData.images,
+        originalImageUrls: channelData.originalImageUrls,
+        savedAt: Date.now()
+      };
+      localStorage.setItem(CHANNEL_CACHE_KEY, JSON.stringify(stored));
+    } catch (error) {
+      // Ignore quota or private-mode failures.
+    }
+  }
+
   function preloadImages(urls, limit = urls.length) {
     urls.slice(0, limit).forEach(url => {
       const img = new Image();
@@ -280,87 +317,160 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  async function fetchChannelImages(slug) {
+  async function readChannelPage(slug, page, perPage) {
+    if (
+      slug === DEFAULT_SLUG &&
+      page === 1 &&
+      boot?.firstPage
+    ) {
+      const pending = boot.firstPage;
+      boot.firstPage = null;
+      const data = await pending;
+      if (data) return { ok: true, data };
+    }
+
+    const response = await fetch(
+      `https://api.are.na/v2/channels/${slug}/contents?page=${page}&per=${perPage}`
+    );
+    if (!response.ok) {
+      return { ok: false, status: response.status };
+    }
+    return { ok: true, data: await response.json() };
+  }
+
+  function collectPageImages(data) {
+    const contents = Array.isArray(data?.contents) ? data.contents : [];
+    const imageBlocks = contents.filter(block => displayUrlForBlock(block) && block.image?.original?.url);
+    return {
+      contents,
+      images: imageBlocks.map(displayUrlForBlock),
+      originalImageUrls: imageBlocks.map(block => block.image.original.url)
+    };
+  }
+
+  async function fetchChannelImages(slug, onPartial) {
     let page = 1;
     const perPage = 100;
     let hasMorePages = true;
     const nextImages = [];
     const nextOriginalImageUrls = [];
+    let published = false;
 
     while (hasMorePages) {
       try {
-        const response = await fetch(
-          `https://api.are.na/v2/channels/${slug}/contents?page=${page}&per=${perPage}`
-        );
-        if (!response.ok) {
-          console.error("API Error:", response.status);
+        const pageResult = await readChannelPage(slug, page, perPage);
+        if (!pageResult.ok) {
+          console.error("API Error:", pageResult.status);
+          if (published) break;
           return {
-            status: response.status >= 500 ? 'error' : 'unreadable',
+            status: pageResult.status >= 500 ? 'error' : 'unreadable',
             images: [],
             originalImageUrls: []
           };
         }
-        const data = await response.json();
-
+        const data = pageResult.data;
         if (data.message) {
           console.error("API Error:", data.message);
+          if (published) break;
           return { status: 'unreadable', images: [], originalImageUrls: [] };
         }
 
-        const contents = Array.isArray(data.contents) ? data.contents : [];
-        const imageBlocks = contents.filter(
-          block => block.image?.original?.url
-        );
-        nextImages.push(...imageBlocks.map(block => block.image.original.url));
-        nextOriginalImageUrls.push(...imageBlocks.map(block => block.image.original.url));
-        hasMorePages = contents.length === perPage;
+        const pageImages = collectPageImages(data);
+        nextImages.push(...pageImages.images);
+        nextOriginalImageUrls.push(...pageImages.originalImageUrls);
+        hasMorePages = pageImages.contents.length === perPage;
         page++;
+
+        if (!published && nextImages.length > 0) {
+          published = true;
+          const partialImages = nextImages.slice();
+          const partialOriginals = nextOriginalImageUrls.slice();
+          shuffleArrays(partialImages, partialOriginals);
+          onPartial?.({
+            status: 'loaded',
+            images: partialImages,
+            originalImageUrls: partialOriginals,
+            complete: !hasMorePages
+          });
+        }
       } catch (error) {
         console.error("Fetch Error:", error);
+        if (published) break;
         return { status: 'error', images: [], originalImageUrls: [] };
       }
     }
 
     if (nextImages.length > 0) {
       shuffleArrays(nextImages, nextOriginalImageUrls);
-      return {
+      const result = {
         status: 'loaded',
         images: nextImages,
-        originalImageUrls: nextOriginalImageUrls
+        originalImageUrls: nextOriginalImageUrls,
+        complete: true
       };
+      onPartial?.(result);
+      return result;
     }
     console.error("No images found");
     return { status: 'empty', images: [], originalImageUrls: [] };
   }
 
-  function getChannelImages(slug) {
-    if (channelCache.has(slug)) {
-      return Promise.resolve(channelCache.get(slug));
+  function getChannelImages(slug, { onPartial } = {}) {
+    if (channelCache.has(slug) && channelCache.get(slug).complete !== false) {
+      const cached = channelCache.get(slug);
+      onPartial?.(cached);
+      return Promise.resolve(cached);
     }
     if (channelRequests.has(slug)) {
-      return channelRequests.get(slug);
+      return channelRequests.get(slug).then(result => {
+        onPartial?.(result);
+        return result;
+      });
     }
 
-    const request = fetchChannelImages(slug).then(result => {
+    const request = fetchChannelImages(slug, partial => {
+      channelCache.set(slug, partial);
+      writeStoredChannel(slug, partial);
+      if (partial.status === 'loaded') {
+        preloadImages(partial.images, 4);
+      }
+      onPartial?.(partial);
+    }).then(result => {
       channelRequests.delete(slug);
       if (result.status !== 'error') {
         channelCache.set(slug, result);
-      }
-      if (result.status === 'loaded') {
-        preloadImages(result.images, 4);
+        writeStoredChannel(slug, result);
       }
       return result;
+    }).catch(error => {
+      channelRequests.delete(slug);
+      throw error;
     });
     channelRequests.set(slug, request);
     return request;
   }
 
-  function applyChannelImages(slug, channelData) {
-    images = channelData.images.slice();
-    originalImageUrls = channelData.originalImageUrls.slice();
+  function preferVisibleImage(channelData, visibleUrl) {
+    if (!visibleUrl) return channelData;
+    const index = channelData.images.indexOf(visibleUrl);
+    if (index <= 0) return channelData;
+    const imagesCopy = channelData.images.slice();
+    const originalsCopy = channelData.originalImageUrls.slice();
+    [imagesCopy[0], imagesCopy[index]] = [imagesCopy[index], imagesCopy[0]];
+    [originalsCopy[0], originalsCopy[index]] = [originalsCopy[index], originalsCopy[0]];
+    return { ...channelData, images: imagesCopy, originalImageUrls: originalsCopy };
+  }
+
+  function applyChannelImages(slug, channelData, { keepVisible = false } = {}) {
+    const visibleUrl = keepVisible && mainImage?.src ? mainImage.src : null;
+    const nextData = preferVisibleImage(channelData, visibleUrl);
+    images = nextData.images.slice();
+    originalImageUrls = nextData.originalImageUrls.slice();
     currentChannelSlug = slug;
-    preloadImages(images);
+    currentImageIndex = 0;
+    preloadImages(images.slice(1), 4);
     initializeCursorImage();
+    writeStoredChannel(slug, { status: 'loaded', images, originalImageUrls });
   }
 
   function waitForCurrentImage() {
@@ -442,10 +552,10 @@ document.addEventListener('DOMContentLoaded', () => {
       
       mainImage.style.transform = 
         `translate(${initialX}px, ${initialY}px) scale(0)`;
-      setTimeout(() => {
+      requestAnimationFrame(() => {
         mainImage.style.transform = 
           `translate(${initialX}px, ${initialY}px) scale(1)`;
-      }, 100);
+      });
 
       // Add event listeners
       container.addEventListener('mousemove', queueMove);
@@ -713,21 +823,46 @@ document.addEventListener('DOMContentLoaded', () => {
     measureButtonMetrics();
   }
 
-  // Initial load with default channel
+  // Initial load with default channel. Profile channels load in parallel and
+  // are not required before the first image can appear.
   (async () => {
     isChannelLoading = true;
+    const profileReady = ensureProfileChannelSlugs().catch(error => {
+      console.error("Channel list error:", error);
+    });
+
     try {
-      const result = await getChannelImages(DEFAULT_SLUG);
-      if (result.status === 'loaded') {
-        applyChannelImages(DEFAULT_SLUG, result);
-        await waitForCurrentImage();
+      const cached = readStoredChannel(DEFAULT_SLUG);
+      if (cached) {
+        applyChannelImages(DEFAULT_SLUG, cached);
+      } else if (boot?.snapshotDisplay) {
+        applyChannelImages(DEFAULT_SLUG, {
+          status: 'loaded',
+          images: [boot.snapshotDisplay],
+          originalImageUrls: [boot.snapshotOriginal]
+        });
+      }
+
+      const resultPromise = getChannelImages(DEFAULT_SLUG, {
+        onPartial: partial => {
+          if (partial.status === 'loaded' && currentChannelSlug === DEFAULT_SLUG) {
+            applyChannelImages(DEFAULT_SLUG, partial, { keepVisible: Boolean(mainImage) });
+          }
+        }
+      });
+      await waitForCurrentImage();
+      isChannelLoading = false;
+
+      const result = await resultPromise;
+      if (result.status === 'loaded' && currentChannelSlug === DEFAULT_SLUG) {
+        applyChannelImages(DEFAULT_SLUG, result, { keepVisible: Boolean(mainImage) });
       }
     } finally {
       isChannelLoading = false;
     }
 
     try {
-      await ensureProfileChannelSlugs();
+      await profileReady;
       prefetchNextChannel();
     } catch (error) {
       console.error("Channel list error:", error);
