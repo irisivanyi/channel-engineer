@@ -8,6 +8,30 @@
     <link rel="alternate icon" href="favicon.png" type="image/png">
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="motion-blur.css">
+    <link rel="preconnect" href="https://api.are.na" crossorigin>
+    <link rel="preconnect" href="https://images.are.na" crossorigin>
+    <link rel="preconnect" href="https://d2w9rnfcy7mm78.cloudfront.net" crossorigin>
+    <link rel="dns-prefetch" href="https://api.are.na">
+    <link rel="dns-prefetch" href="https://images.are.na">
+    <link rel="dns-prefetch" href="https://d2w9rnfcy7mm78.cloudfront.net">
+    <link rel="preload" as="image" href="https://images.are.na/eyJidWNrZXQiOiJhcmVuYV9pbWFnZXMiLCJrZXkiOiIxMzkwNzIyNy9vcmlnaW5hbF9iMTNlYjkzMGQ2YWJhNzAxYTYxNjZlZWI0ZTQ2N2IxYi5qcGciLCJlZGl0cyI6eyJyZXNpemUiOnsid2lkdGgiOjEyMDAsImhlaWdodCI6MTIwMCwiZml0IjoiaW5zaWRlIiwid2l0aG91dEVubGFyZ2VtZW50Ijp0cnVlfSwid2VicCI6eyJxdWFsaXR5Ijo3NX0sInN0cmlwRXhpZiI6dHJ1ZSwianBlZyI6eyJxdWFsaXR5Ijo3NX0sInJvdGF0ZSI6bnVsbH19?bc=0">
+    <script>
+      window.__channelBoot = (function () {
+        var snapshotDisplay = "https://images.are.na/eyJidWNrZXQiOiJhcmVuYV9pbWFnZXMiLCJrZXkiOiIxMzkwNzIyNy9vcmlnaW5hbF9iMTNlYjkzMGQ2YWJhNzAxYTYxNjZlZWI0ZTQ2N2IxYi5qcGciLCJlZGl0cyI6eyJyZXNpemUiOnsid2lkdGgiOjEyMDAsImhlaWdodCI6MTIwMCwiZml0IjoiaW5zaWRlIiwid2l0aG91dEVubGFyZ2VtZW50Ijp0cnVlfSwid2VicCI6eyJxdWFsaXR5Ijo3NX0sInN0cmlwRXhpZiI6dHJ1ZSwianBlZyI6eyJxdWFsaXR5Ijo3NX0sInJvdGF0ZSI6bnVsbH19?bc=0";
+        var snapshotOriginal = "https://d2w9rnfcy7mm78.cloudfront.net/13907227/original_b13eb930d6aba701a6166eeb4e467b1b.jpg?1636473142?bc=0";
+        var image = new Image();
+        image.src = snapshotDisplay;
+        var firstPage = fetch("https://api.are.na/v2/channels/it-s-like-the-rick-and-virgil-of-graphics/contents?page=1&per=100")
+          .then(function (response) { return response.ok ? response.json() : null; })
+          .catch(function () { return null; });
+        return {
+          snapshotDisplay: snapshotDisplay,
+          snapshotOriginal: snapshotOriginal,
+          image: image,
+          firstPage: firstPage
+        };
+      })();
+    </script>
 </head>
 <body>
     <div id="pg-centre">
@@ -17,15 +41,16 @@
         </div>
     </div>
 
-    <div class="channel-input-wrapper">
-        <input type="text" id="channel-url" placeholder="Paste Are.na channel link" spellcheck="false" aria-label="Enter Are.na channel URL" />
-        <button id="change-channel-btn">
-            <span class="btn-content">
-                <img class="btn-icon" src="channel.svg" alt="Channel icon">
-                Change channel
-            </span>
-        </button>
-    </div>
+    <button id="change-channel-btn">
+        <span class="btn-content btn-face btn-face-default">
+            <img class="btn-icon" src="channel.svg" alt="Channel icon">
+            <span class="btn-label">Change channel</span>
+        </span>
+        <span class="btn-content btn-face btn-face-confirmed" aria-hidden="true">
+            <img class="btn-icon" src="circle-check.svg" alt="">
+            <span class="btn-label">Channel changed</span>
+        </span>
+    </button>
 
     <h1 id="key-hint" title="Use spacebar to download the current image or F to cycle images backward on desktop">
         <span class="hint-content">
