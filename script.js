@@ -362,6 +362,18 @@ document.addEventListener('DOMContentLoaded', () => {
     return request;
   }
 
+  function shuffledChannelData(channelData) {
+    if (!channelData?.images?.length) return channelData;
+    const nextImages = channelData.images.slice();
+    const nextOriginals = channelData.originalImageUrls.slice();
+    shuffleArrays(nextImages, nextOriginals);
+    return {
+      ...channelData,
+      images: nextImages,
+      originalImageUrls: nextOriginals
+    };
+  }
+
   function preferVisibleImage(channelData, visibleUrl) {
     if (!visibleUrl) return channelData;
     const index = channelData.images.indexOf(visibleUrl);
@@ -692,7 +704,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const result = await getChannelImages(slug);
       if (result.status === 'loaded') {
-        applyChannelImages(slug, result);
+        applyChannelImages(slug, shuffledChannelData(result));
         await waitForCurrentImage();
         return true;
       }
@@ -750,7 +762,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const cached = readStoredChannel(DEFAULT_SLUG);
       if (cached) {
-        applyChannelImages(DEFAULT_SLUG, cached);
+        applyChannelImages(DEFAULT_SLUG, shuffledChannelData(cached));
       } else if (boot?.snapshotDisplay) {
         applyChannelImages(DEFAULT_SLUG, {
           status: 'loaded',
