@@ -162,13 +162,40 @@ h2 {
   pointer-events: none;
 }
 
-#change-channel-btn:hover {
-  color: #111111;
-  border-color: #caff57;
+@media (hover: hover) and (pointer: fine) {
+  #change-channel-btn:hover {
+    color: #111111;
+    border-color: #caff57;
+  }
+
+  #change-channel-btn:hover::before {
+    opacity: 1;
+  }
 }
 
-#change-channel-btn:hover::before {
-  opacity: 1;
+@media (hover: none), (pointer: coarse) {
+  #change-channel-btn:active,
+  #change-channel-btn.is-pressed {
+    background: #C6C6C6;
+    border-color: #C6C6C6;
+    color: #111111;
+    transition-duration: 100ms;
+  }
+
+  #change-channel-btn:active::before,
+  #change-channel-btn.is-pressed::before {
+    opacity: 0;
+    transition-duration: 100ms;
+  }
+
+  #change-channel-btn.is-confirmed:active,
+  #change-channel-btn.is-confirmed.is-pressed,
+  #change-channel-btn.is-leaving-confirmed:active,
+  #change-channel-btn.is-leaving-confirmed.is-pressed {
+    background: #caff57;
+    border-color: #caff57;
+    color: #000000;
+  }
 }
 
 #change-channel-btn.is-confirmed,
@@ -208,6 +235,8 @@ h2 {
 @media (prefers-reduced-motion: reduce) {
   #change-channel-btn,
   #change-channel-btn:hover,
+  #change-channel-btn:active,
+  #change-channel-btn.is-pressed,
   #change-channel-btn.is-confirmed,
   #change-channel-btn.is-confirmed:hover,
   #change-channel-btn.is-leaving-confirmed,
