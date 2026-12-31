@@ -37,6 +37,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const excludedChannelSlugs = new Set(EXCLUDED_CHANNEL_SLUGS);
   const changeChannelBtn = document.getElementById('change-channel-btn');
   const confirmedChannelFace = changeChannelBtn.querySelector('.btn-face-confirmed');
+  const touchPointer = window.matchMedia('(hover: none), (pointer: coarse)');
+  const PRESSED_MS = 120;
+  let pressedTimer = null;
+  let pressedUntil = 0;
   const CONFIRMATION_MS = 1400;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let currentChannelSlug = DEFAULT_SLUG;
@@ -49,6 +53,34 @@ document.addEventListener('DOMContentLoaded', () => {
   const channelRequests = new Map();
   let profileChannelsPromise = null;
   let prefetchPromise = null;
+
+  function clearPressedState() {
+    if (pressedTimer) {
+      clearTimeout(pressedTimer);
+      pressedTimer = null;
+    }
+    changeChannelBtn.classList.remove('is-pressed');
+  }
+
+  function showPressedState() {
+    if (!touchPointer.matches) return;
+    changeChannelBtn.classList.add('is-pressed');
+    pressedUntil = performance.now() + PRESSED_MS;
+  }
+
+  function releasePressedState() {
+    if (!touchPointer.matches) return;
+    const remaining = pressedUntil - performance.now();
+    if (pressedTimer) clearTimeout(pressedTimer);
+    if (remaining > 0) {
+      pressedTimer = setTimeout(() => {
+        pressedTimer = null;
+        changeChannelBtn.classList.remove('is-pressed');
+      }, remaining);
+      return;
+    }
+    changeChannelBtn.classList.remove('is-pressed');
+  }
 
   function clearChannelConfirmation() {
     if (confirmationTimer) {
@@ -73,6 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
       confirmationTimer = null;
     }
     changeChannelBtn.classList.remove('is-leaving-confirmed');
+    clearPressedState();
     changeChannelBtn.classList.add('is-confirmed');
     confirmedChannelFace.removeAttribute('aria-hidden');
     confirmationTimer = setTimeout(() => {
@@ -672,6 +705,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     return false;
   }
+
+  // iOS Safari only applies :active when a touch listener exists.
+  document.body.addEventListener('touchstart', () => {}, { passive: true });
+  changeChannelBtn.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse') return;
+    showPressedState();
+  });
+  changeChannelBtn.addEventListener('pointerup', releasePressedState);
+  changeChannelBtn.addEventListener('pointercancel', releasePressedState);
+  changeChannelBtn.addEventListener('pointerleave', releasePressedState);
 
   // Channel change handler
   changeChannelBtn.addEventListener('click', async () => {
